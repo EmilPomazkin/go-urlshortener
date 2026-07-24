@@ -14,31 +14,42 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/caarlos0/env/v11"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
+	"github.com/joho/godotenv"
 	"github.com/redis/go-redis/v9"
 )
 
-const (
-	port = "9090"
-	ttl  = 5 * time.Minute
-)
+type Config struct {
+	Port        string `env:"PORT"`
+	Redis_url   string `env:"REDIS_URL"`
+	Redis_pass  string `env:"REDIS_PASSWORD"`
+	Redis_db    int    `env:"REDIS_DB"`
+	Redis_ttl   int    `env:"REDIS_TTL"`
+	Cors_origin string `env:"CORS_ORIGIN"`
+}
 
 func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file found")
+	}
+	var cfg Config
+	env.Parse(&cfg)
+
 	redisConn := redis.NewClient(&redis.Options{
-		Addr:     "localhost:6379", // Адрес и порт сервера Redis
-		Password: "",               // Пароль, если установлен
-		DB:       0,                // Номер базы данных (по умолчанию 0)
+		Addr:     cfg.Redis_url,  // Адрес и порт сервера Redis
+		Password: cfg.Redis_pass, // Пароль, если установлен
+		DB:       cfg.Redis_db,   // Номер базы данных (по умолчанию 0)
 	})
 	hasher := idgen.NewFNVIdGenerator(fnv.New64a())
 	// store := storage.NewMemorySaver(hasher)
-	store := storage.NewRedisStorage(redisConn, hasher, ttl)
-	method := api.NewURLHandler(store, port)
+	store := storage.NewRedisStorage(redisConn, hasher, time.Duration(cfg.Redis_ttl))
+	method := api.NewURLHandler(store, cfg.Port)
 	r := chi.NewRouter()
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{
-			"http://127.0.0.1:5500",
-			"http://localhost:5500",
+			cfg.Cors_origin,
 		},
 		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Content-Type"},
@@ -49,7 +60,7 @@ func main() {
 	r.Get("/{id}", method.UrlRedirect)
 
 	srv := &http.Server{
-		Addr:         fmt.Sprintf(":%v", port),
+		Addr:         fmt.Sprintf(":%v", cfg.Port),
 		Handler:      r,
 		ReadTimeout:  5 * time.Second,   // таймаут на чтение запроса
 		WriteTimeout: 10 * time.Second,  // таймаут на запись ответа

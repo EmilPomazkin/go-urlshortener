@@ -90,16 +90,28 @@ func CheckJson(path string) (map[string]Url, error) {
 	if err != nil {
 		return nil, fmt.Errorf("Ошибка получения файла. Путь: %v", path)
 	}
-	var result map[string]string
+	var result map[string]Url
 	err = json.Unmarshal(fil, &result)
 	if err != nil {
 		return nil, fmt.Errorf("Ошибка кодирования файла. Путь: %v", path)
 	}
-	urls := make(map[string]Url)
-	for k, v := range result {
-		urls[k] = Url{Url: v}
+	return result, nil
+}
+
+func (i *InMemoryStorage) WriteJson(path string) {
+	// Создание или открытие файла
+	file, err := os.Create(path)
+	if err != nil {
+		panic(err)
 	}
-	return urls, nil
+	defer file.Close()
+
+	// Запись JSON в файл с форматированием
+	encoder := json.NewEncoder(file)
+	err = encoder.Encode(i.urls)
+	if err != nil {
+		panic(err)
+	}
 }
 
 func NewMemorySaver(id idGenerate) *InMemoryStorage {
@@ -113,14 +125,14 @@ func NewMemorySaver(id idGenerate) *InMemoryStorage {
 	}
 }
 
-func (m *InMemoryStorage) Save(url Url) string {
-	id := m.id.GenerateID(url.Url)
-	m.urls[id] = url
+func (i *InMemoryStorage) Save(url Url) string {
+	id := i.id.GenerateID(url.Url)
+	i.urls[id] = url
 	return id
 }
 
-func (m *InMemoryStorage) FindById(id string) (Url, error) {
-	url, ok := m.urls[id]
+func (i *InMemoryStorage) FindById(id string) (Url, error) {
+	url, ok := i.urls[id]
 	if !ok {
 		return Url{}, fmt.Errorf("Ошибка не тот id")
 	}
@@ -156,6 +168,8 @@ func main() {
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 	<-quit
+
+	storage.WriteJson("url.json")
 
 	log.Println("Shutting down gracefully...")
 

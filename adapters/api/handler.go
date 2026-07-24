@@ -43,6 +43,7 @@ func (u *urlAPI) UrlRedirect(w http.ResponseWriter, r *http.Request) {
 	url, err := u.storage.FindById(r.Context(), idStr)
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
+		return
 	}
 	http.Redirect(w, r, url.Url, http.StatusFound)
 	fmt.Fprintf(w, "ответ: %v", idStr)

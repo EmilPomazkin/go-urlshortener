@@ -19,6 +19,5 @@ func (i *idFNV) GenerateID(url string) string {
 	i.hasher.Write([]byte(url))
 	hasBytes := i.hasher.Sum(nil)
 	i.hasher.Reset()
-	encoded := base64.RawStdEncoding.EncodeToString(hasBytes)
-	return encoded
+	return base64.RawURLEncoding.EncodeToString(hasBytes)
 }

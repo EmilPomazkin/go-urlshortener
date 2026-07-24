@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/cors"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -34,6 +35,16 @@ func main() {
 	store := storage.NewRedisStorage(redisConn, hasher, ttl)
 	method := api.NewURLHandler(store, port)
 	r := chi.NewRouter()
+	r.Use(cors.Handler(cors.Options{
+		AllowedOrigins: []string{
+			"http://127.0.0.1:5500",
+			"http://localhost:5500",
+		},
+		AllowedMethods:   []string{"GET", "POST", "OPTIONS"},
+		AllowedHeaders:   []string{"Accept", "Content-Type"},
+		AllowCredentials: false,
+		MaxAge:           300,
+	}))
 	r.Post("/", method.UrlForm)
 	r.Get("/{id}", method.UrlRedirect)
 

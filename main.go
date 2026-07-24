@@ -44,7 +44,7 @@ func main() {
 	})
 	hasher := idgen.NewFNVIdGenerator(fnv.New64a())
 	// store := storage.NewMemorySaver(hasher)
-	store := storage.NewRedisStorage(redisConn, hasher, time.Duration(cfg.Redis_ttl))
+	store := storage.NewRedisStorage(redisConn, hasher, time.Duration(cfg.Redis_ttl)*time.Second)
 	method := api.NewURLHandler(store, cfg.Port)
 	r := chi.NewRouter()
 	r.Use(cors.Handler(cors.Options{

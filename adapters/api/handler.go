@@ -21,17 +21,38 @@ func NewURLHandler(storage domain.UrlStorage, port string) *urlAPI {
 	}
 }
 
-func (u *urlAPI) UrlForm(w http.ResponseWriter, r *http.Request) {
-	var url domain.Url
-	err := json.NewDecoder(r.Body).Decode(&url)
+func sendError(w http.ResponseWriter, err error, statusCode int) {
+	if statusCode == 0 {
+		statusCode = http.StatusBadRequest
+	}
+	data := map[string]interface{}{
+		"error": err.Error(),
+	}
+	w.Header().Set("Content-Type", "application/json")
+	jsonData, err := json.Marshal(data)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, err.Error(), statusCode)
+		return
+	}
+	w.WriteHeader(statusCode)
+	w.Write(jsonData)
+}
+
+func (u *urlAPI) UrlForm(w http.ResponseWriter, r *http.Request) {
+	var rawUrl domain.Url
+	err := json.NewDecoder(r.Body).Decode(&rawUrl)
+	if err != nil {
+		sendError(w, err, http.StatusInternalServerError)
 		return
 	}
 	defer r.Body.Close()
-	id, err := u.storage.Save(r.Context(), url)
+	if err := rawUrl.Validation(); err != nil {
+		sendError(w, err, 0)
+		return
+	}
+	id, err := u.storage.Save(r.Context(), rawUrl)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		sendError(w, err, 0)
 		return
 	}
 
@@ -40,11 +61,11 @@ func (u *urlAPI) UrlForm(w http.ResponseWriter, r *http.Request) {
 
 func (u *urlAPI) UrlRedirect(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
-	url, err := u.storage.FindById(r.Context(), idStr)
+	rawUrl, err := u.storage.FindById(r.Context(), idStr)
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
+		sendError(w, err, http.StatusNotFound)
 		return
 	}
-	http.Redirect(w, r, url.Url, http.StatusFound)
+	http.Redirect(w, r, rawUrl.Url, http.StatusFound)
 	fmt.Fprintf(w, "ответ: %v", idStr)
 }

@@ -36,7 +36,7 @@ func main() {
 	}
 	var cfg Config
 	env.Parse(&cfg)
-
+	// TODO  Добавить проверку на подключение
 	redisConn := redis.NewClient(&redis.Options{
 		Addr:     cfg.Redis_url,  // Адрес и порт сервера Redis
 		Password: cfg.Redis_pass, // Пароль, если установлен

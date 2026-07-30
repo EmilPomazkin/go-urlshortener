@@ -6,8 +6,8 @@ import (
 	"gitGo/adapters/api"
 	"gitGo/adapters/idgen"
 	"gitGo/adapters/storage"
+	"gitGo/app"
 	"hash/fnv"
-	"log"
 	"net/http"
 	"os"
 	"os/signal"
@@ -31,9 +31,12 @@ type Config struct {
 }
 
 func main() {
+	logger := app.GetLogger()
 	if err := godotenv.Load(); err != nil {
-		log.Println("No .env file found")
+		logger.Error(fmt.Sprintf("Ошибка загрузки конфигурации: %v", err))
+		os.Exit(1)
 	}
+
 	var cfg Config
 	ctx := context.Background()
 	env.Parse(&cfg)
@@ -45,13 +48,14 @@ func main() {
 	})
 	redisStatus := redisConn.Ping(ctx).Err()
 	if redisStatus != nil {
-		log.Fatal(fmt.Sprintf("Redis error: %v", redisStatus))
+		logger.Error(fmt.Sprintf("Ошибка подключения к redis: %v", redisStatus))
+		os.Exit(1)
 	}
 
 	hasher := idgen.NewFNVIdGenerator(fnv.New64a())
 	// store := storage.NewMemorySaver(hasher)
 	store := storage.NewRedisStorage(redisConn, hasher, time.Duration(cfg.Redis_ttl)*time.Second)
-	method := api.NewURLHandler(store, cfg.Port)
+	method := api.NewURLHandler(store, cfg.Port, logger)
 	r := chi.NewRouter()
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{
@@ -74,8 +78,10 @@ func main() {
 	}
 
 	go func() {
+		logger.Info(fmt.Sprintf("Запуск сервера на %v порту", cfg.Port))
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("ListenAndServe error: %v", err)
+			logger.Error(fmt.Sprintf("Ошибка запуска сервера: %v", err))
+			os.Exit(1)
 		}
 	}()
 
@@ -85,12 +91,14 @@ func main() {
 
 	// store.WriteJson("url.json")
 
-	log.Println("Shutting down gracefully...")
+	logger.Info("Плавная остановка сервера...")
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
 	if err := srv.Shutdown(ctx); err != nil {
-		log.Fatalf("Server forced to shutdown: %v", err)
+		logger.Error(fmt.Sprintf("Ошибка принудительной остановки сервера: %v", err))
+		os.Exit(1)
+
 	}
 }

@@ -10,7 +10,7 @@ import (
 
 const MaxLenURL = 50
 
-var ErrInvalidURL = errors.New("Неверный формат URL")
+var ErrInvalidURL = errors.New("неверный формат url")
 
 type Url struct {
 	Url string `json:"url"`

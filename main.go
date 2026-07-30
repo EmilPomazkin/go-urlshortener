@@ -35,6 +35,7 @@ func main() {
 		log.Println("No .env file found")
 	}
 	var cfg Config
+	ctx := context.Background()
 	env.Parse(&cfg)
 	// TODO  Добавить проверку на подключение
 	redisConn := redis.NewClient(&redis.Options{
@@ -42,6 +43,11 @@ func main() {
 		Password: cfg.Redis_pass, // Пароль, если установлен
 		DB:       cfg.Redis_db,   // Номер базы данных (по умолчанию 0)
 	})
+	redisStatus := redisConn.Ping(ctx).Err()
+	if redisStatus != nil {
+		log.Fatal(fmt.Sprintf("Redis error: %v", redisStatus))
+	}
+
 	hasher := idgen.NewFNVIdGenerator(fnv.New64a())
 	// store := storage.NewMemorySaver(hasher)
 	store := storage.NewRedisStorage(redisConn, hasher, time.Duration(cfg.Redis_ttl)*time.Second)
@@ -81,7 +87,7 @@ func main() {
 
 	log.Println("Shutting down gracefully...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 
 	if err := srv.Shutdown(ctx); err != nil {

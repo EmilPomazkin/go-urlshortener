@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"gitGo/domain"
@@ -24,13 +25,13 @@ func NewMemorySaver(id ports.IdGenerate) *InMemoryStorage {
 	}
 }
 
-func (i *InMemoryStorage) Save(url domain.Url) string {
+func (i *InMemoryStorage) Save(ctx context.Context, url domain.Url) string {
 	id := i.id.GenerateID(url.Url)
 	i.urls[id] = url
 	return id
 }
 
-func (i *InMemoryStorage) FindById(id string) (domain.Url, error) {
+func (i *InMemoryStorage) FindById(ctx context.Context, id string) (domain.Url, error) {
 	url, ok := i.urls[id]
 	if !ok {
 		return domain.Url{}, fmt.Errorf("Ошибка не тот id")

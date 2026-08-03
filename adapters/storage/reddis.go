@@ -46,25 +46,3 @@ func (r *RedisStorage) FindById(ctx context.Context, id string) (domain.Url, err
 	}
 	return domain.Url{Url: val}, nil
 }
-
-func test() {
-	ctx := context.Background()
-
-	// Создание клиента с настройками подключения
-	rdb := redis.NewClient(&redis.Options{
-		Addr:     "localhost:6379", // Адрес и порт сервера Redis
-		Password: "",               // Пароль, если установлен
-		DB:       0,                // Номер базы данных (по умолчанию 0)
-	})
-	// Рекомендуется закрыть клиент по завершении работы
-	defer rdb.Close()
-
-	// Проверка подключения командой PING
-	pong, err := rdb.Ping(ctx).Result()
-	if err != nil {
-		panic(fmt.Sprintf("Не удалось подключиться к Redis: %v", err))
-	}
-	fmt.Println("Подключено успешно:", pong) // Выведет: PONG
-
-	// Получение значения
-}
